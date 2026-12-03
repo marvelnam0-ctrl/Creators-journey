@@ -36,7 +36,7 @@ cast(){if(this.mana>0){this.mana--;shots.push({x:this.x+this.face*24,y:this.y-27
 const platforms=[{x:0,y:0,w:600},{x:680,y:0,w:430},{x:1180,y:0,w:440},{x:1680,y:0,w:420},{x:420,y:-90,w:130},{x:930,y:-115,w:150},{x:1450,y:-85,w:150}];
 world.ground=H-90;
 const gems=[{x:300,y:world.ground-42},{x:490,y:world.ground-130},{x:800,y:world.ground-42},{x:1000,y:world.ground-155},{x:1350,y:world.ground-42},{x:1510,y:world.ground-125},{x:1810,y:world.ground-42}];
-const enemies=[{x:390,y:0,hp:2,dir:-1,alive:true},{x:850,y:0,hp:2,dir:1,alive:true},{x:1320,y:0,hp:2,dir:-1,alive:true},{x:1740,y:0,hp:3,dir:1,alive:true}];
+const enemies=[{x:390,y:world.ground-48,hp:2,dir:-1,alive:true},{x:850,y:world.ground-48,hp:2,dir:1,alive:true},{x:1320,y:world.ground-48,hp:2,dir:-1,alive:true},{x:1740,y:world.ground-48,hp:3,dir:1,alive:true}];
 let shots=[],particles=[],won=false;
 function floorAt(x,y,vy){let best=null;for(const p of platforms){let py=world.ground+p.y;if(x+hero.w/2>p.x&&x-hero.w/2<p.x+p.w&&hero.y>=py-hero.h&&hero.y+hero.vy>=py-hero.h-1)if(!best||py<best)best=py}return best}
 function update(){
