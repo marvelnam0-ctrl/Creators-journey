@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Shadow Realm — Forgotten Grove</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;color:#fff;font-family:system-ui,Arial}canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+#hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 4px #000;font-weight:700;font-size:14px}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;align-items:end}
+.pad,.actions{display:flex;gap:10px}
+button{width:58px;height:58px;border:1px solid #b7d7ff88;border-radius:18px;background:#142b43cc;color:white;font-size:24px;font-weight:800;touch-action:none;box-shadow:0 4px 12px #0008}
+button:active{background:#3875a9}
+#hint{position:fixed;top:44px;left:50%;transform:translateX(-50%);font-size:12px;color:#d8e8ff;text-align:center;text-shadow:0 2px 4px #000;pointer-events:none}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><span>❤ <b id="hp">5</b>　✦ <b id="mana">3</b></span><span>GEMS 💎 <b id="gems">0</b></span></div>
+<div id="hint">FORGOTTEN GROVE · Find the glowing gate</div>
+<div id="controls"><div class="pad"><button data-key="left">◀</button><button data-key="right">▶</button></div><div class="actions"><button data-key="jump">⬆</button><button data-key="attack">⚔</button><button data-key="magic">✦</button></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let W=0,H=0,scale=1;
+function resize(){W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;scale=devicePixelRatio;ctx.setTransform(scale,0,0,scale,0,0);W=innerWidth;H=innerHeight}
+addEventListener('resize',resize);resize();
+const keys={left:false,right:false,jump:false,attack:false,magic:false};
+document.querySelectorAll('button').forEach(b=>{let k=b.dataset.key;['pointerdown'].forEach(e=>b.addEventListener(e,ev=>{ev.preventDefault();keys[k]=true;if(k==='jump')hero.jump();if(k==='attack')hero.slash();if(k==='magic')hero.cast()}));['pointerup','pointercancel','pointerleave'].forEach(e=>b.addEventListener(e,()=>keys[k]=false))});
+addEventListener('keydown',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'jump',w:'jump',Space:'jump',j:'attack',k:'magic'};let k=map[e.key]||map[e.code];if(k){keys[k]=true;if(k==='jump')hero.jump();if(k==='attack')hero.slash();if(k==='magic')hero.cast();e.preventDefault()}});
+addEventListener('keyup',e=>{let map={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'jump',w:'jump',Space:'jump',j:'attack',k:'magic'};let k=map[e.key]||map[e.code];if(k)keys[k]=false});
+const world={width:2100,ground:0,camera:0};
+const hero={x:90,y:0,vx:0,vy:0,w:30,h:48,face:1,hp:5,mana:3,gems:0,onGround:false,attack:0,inv:0,
+jump(){if(this.onGround)this.vy=-11},
+slash(){if(this.attack<=0)this.attack=16},
+cast(){if(this.mana>0){this.mana--;shots.push({x:this.x+this.face*24,y:this.y-27,vx:this.face*7,life:70})}}
+};
+const platforms=[{x:0,y:0,w:600},{x:680,y:0,w:430},{x:1180,y:0,w:440},{x:1680,y:0,w:420},{x:420,y:-90,w:130},{x:930,y:-115,w:150},{x:1450,y:-85,w:150}];
+world.ground=H-90;
+const gems=[{x:300,y:world.ground-42},{x:490,y:world.ground-130},{x:800,y:world.ground-42},{x:1000,y:world.ground-155},{x:1350,y:world.ground-42},{x:1510,y:world.ground-125},{x:1810,y:world.ground-42}];
+const enemies=[{x:390,y:0,hp:2,dir:-1,alive:true},{x:850,y:0,hp:2,dir:1,alive:true},{x:1320,y:0,hp:2,dir:-1,alive:true},{x:1740,y:0,hp:3,dir:1,alive:true}];
+let shots=[],particles=[],won=false;
+function floorAt(x,y,vy){let best=null;for(const p of platforms){let py=world.ground+p.y;if(x+hero.w/2>p.x&&x-hero.w/2<p.x+p.w&&hero.y>=py-hero.h&&hero.y+hero.vy>=py-hero.h-1)if(!best||py<best)best=py}return best}
+function update(){
+ if(won)return;
+ hero.vx=(keys.left?-3.1:0)+(keys.right?3.1:0);if(hero.vx)hero.face=Math.sign(hero.vx);
+ hero.x=Math.max(0,Math.min(world.width-40,hero.x+hero.vx));hero.vy+=.55;hero.y+=hero.vy;
+ let ground=floorAt(hero.x,hero.y,hero.vy);hero.onGround=false;if(ground!==null&&hero.y+hero.h>=ground&&hero.vy>=0){hero.y=ground-hero.h;hero.vy=0;hero.onGround=true}
+ if(hero.y>H+100){hero.hp--;hero.x=Math.max(40,hero.x-100);hero.y=world.ground-100;hero.vy=0}
+ if(hero.attack>0){hero.attack--;if(hero.attack===9)enemies.forEach(e=>{if(e.alive&&Math.abs(e.x-hero.x)<65&&Math.abs(e.y-hero.y)<65)e.hp--})}
+ if(hero.inv>0)hero.inv--;
+ enemies.forEach(e=>{if(!e.alive)return;e.x+=e.dir*.8;if(Math.abs(e.x-hero.x)<30&&Math.abs(e.y-hero.y)<55&&hero.inv===0){hero.hp--;hero.inv=55;hero.vy=-4}});
+ shots=shots.filter(s=>{s.x+=s.vx;s.life--;enemies.forEach(e=>{if(e.alive&&Math.abs(e.x-s.x)<25&&Math.abs(e.y+20-(e.y))<35){e.hp-=2;s.life=0}});return s.life>0});
+ enemies.forEach(e=>{if(e.hp<=0)e.alive=false});
+ gems.forEach(g=>{if(!g.got&&Math.abs(g.x-hero.x)<25&&Math.abs(g.y-(hero.y+24))<35){g.got=true;hero.gems++}});
+ document.getElementById('hp').textContent=hero.hp;document.getElementById('mana').textContent=hero.mana;document.getElementById('gems').textContent=hero.gems;
+ if(hero.hp<=0){hero.hp=5;hero.x=90;hero.y=world.ground-100;hero.gems=Math.max(0,hero.gems-1)}
+ if(hero.x>world.width-100&&enemies.every(e=>!e.alive))won=true;
+}
+function draw(){
+ let cam=Math.max(0,Math.min(world.width-W,hero.x-W*.38));world.camera=cam;
+ let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#172d4b');sky.addColorStop(.65,'#34546a');sky.addColorStop(1,'#172b30');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ for(let i=0;i<13;i++){let x=((i*210-cam*.25)%(W+240)+W+240)%(W+240)-80;ctx.fillStyle=i%2?'#233f50':'#1b3945';ctx.beginPath();ctx.moveTo(x,world.ground-20);ctx.lineTo(x+75,world.ground-240-(i%3)*35);ctx.lineTo(x+150,world.ground-20);ctx.fill()}
+ ctx.save();ctx.translate(-cam,0);
+ platforms.forEach(p=>{let y=world.ground+p.y;ctx.fillStyle='#344c3e';ctx.fillRect(p.x,y,p.w,22);ctx.fillStyle='#6c9a61';ctx.fillRect(p.x,y,p.w,6);for(let i=0;i<p.w;i+=35){ctx.fillStyle='#243a35';ctx.fillRect(p.x+i,y+22,22,18)}});
+ // gate
+ ctx.fillStyle='#173f55';ctx.fillRect(world.width-100,world.ground-110,58,110);ctx.strokeStyle='#75eaff';ctx.lineWidth=5;ctx.strokeRect(world.width-100,world.ground-110,58,110);ctx.fillStyle='#b4f7ff';ctx.beginPath();ctx.arc(world.width-71,world.ground-70,8,0,7);ctx.fill();
+ gems.forEach(g=>{if(g.got)return;ctx.save();ctx.translate(g.x,g.y);ctx.rotate(Math.PI/4);ctx.fillStyle='#55e8ff';ctx.shadowColor='#55e8ff';ctx.shadowBlur=16;ctx.fillRect(-7,-7,14,14);ctx.restore()});
+ enemies.forEach(e=>{if(!e.alive)return;ctx.fillStyle='#15202d';ctx.beginPath();ctx.arc(e.x,e.y+world.ground-hero.y*0+0,1,0,7);ctx.fill();let y=world.ground-48;for(let p of platforms){if(e.x>=p.x&&e.x<=p.x+p.w&&p.y===0)y=world.ground-38}ctx.fillStyle='#25344a';ctx.beginPath();ctx.ellipse(e.x,y+20,19,19,0,0,7);ctx.fill();ctx.fillStyle='#9b5cff';ctx.fillRect(e.x-9,y+13,5,5);ctx.fillRect(e.x+5,y+13,5,5);ctx.fillStyle='#111';ctx.fillRect(e.x-12,y-5,8,10);ctx.fillRect(e.x+5,y-5,8,10)});
+ shots.forEach(s=>{ctx.fillStyle='#8efaff';ctx.shadowColor='#58eaff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(s.x,s.y,8,0,7);ctx.fill();ctx.shadowBlur=0});
+ // hero
+ let hx=hero.x,hy=hero.y;ctx.save();ctx.translate(hx,hy);if(hero.inv%8>4)ctx.globalAlpha=.4;
+ ctx.fillStyle='#20283a';ctx.fillRect(-12,-3,10,23);ctx.fillRect(3,-3,10,23);
+ ctx.fillStyle='#2873a0';ctx.fillRect(-14,-31,28,30);ctx.fillStyle='#d7a77e';ctx.beginPath();ctx.arc(0,-40,12,0,7);ctx.fill();ctx.fillStyle='#182338';ctx.fillRect(-12,-50,24,8);ctx.fillRect(-14,-43,5,12);
+ ctx.fillStyle='#d9e8ff';ctx.fillRect(hero.face*9,-27,4,3);
+ ctx.strokeStyle='#b9e9ff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hero.face*12,-18);ctx.lineTo(hero.face*28,-36);ctx.stroke();ctx.strokeStyle='#72dfff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hero.face*12,-18);ctx.lineTo(hero.face*28,-36);ctx.stroke();
+ if(hero.attack>0){ctx.strokeStyle='#d6faff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(hero.face*15,-28,34,-1.2,1.2);ctx.stroke()}
+ ctx.restore();ctx.restore();
+ if(won){ctx.fillStyle='#07111ddd';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#bdf7ff';ctx.font='bold 34px system-ui';ctx.fillText('GROVE CLEARED!',W/2,H/2-10);ctx.font='16px system-ui';ctx.fillText('You found the Shadow Gate',W/2,H/2+24)}
+}
+function loop(){update();draw();requestAnimationFrame(loop)}loop();
+})();
+</script></body></html>
